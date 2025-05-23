@@ -5,6 +5,8 @@ import { ErrorResponse } from "./errors";
 import { JsonService } from "./JsonService";
 
 import { mocked } from "jest-mock";
+import type { ExtraHeader } from "./OidcClientSettings";
+import { ErrorDPoPNonce } from "./errors/ErrorDPoPNonce";
 
 describe("JsonService", () => {
     let subject: JsonService;
@@ -15,7 +17,6 @@ describe("JsonService", () => {
         "Custom-Header-1": "this-is-header-1",
         "Custom-Header-2": "this-is-header-2",
         "acCept" : "application/fake",
-        "AuthoriZation" : "not good",
         "Content-Type": "application/fail",
     };
     const dynamicExtraHeaders = {
@@ -24,7 +25,6 @@ describe("JsonService", () => {
             return "my-name-is-header-2";
         },
         "acCept" : () => "nothing",
-        "AuthoriZation" : () => "not good",
         "Content-Type": "application/fail",
     };
 
@@ -40,7 +40,7 @@ describe("JsonService", () => {
             await expect(subject.getJson("http://test")).rejects.toThrow();
 
             // assert
-            expect(fetch).toBeCalledWith(
+            expect(fetch).toHaveBeenCalledWith(
                 "http://test",
                 expect.objectContaining({
                     headers: { Accept: "application/json" },
@@ -54,10 +54,10 @@ describe("JsonService", () => {
             await expect(customStaticHeaderSubject.getJson("http://test")).rejects.toThrow();
 
             // assert
-            expect(fetch).toBeCalledWith(
+            expect(fetch).toHaveBeenCalledWith(
                 "http://test",
                 expect.objectContaining({
-                    headers: { 
+                    headers: {
                         Accept: "application/json",
                         "Custom-Header-1": "this-is-header-1",
                         "Custom-Header-2": "this-is-header-2",
@@ -72,10 +72,10 @@ describe("JsonService", () => {
             await expect(customDynamicHeaderSubject.getJson("http://test")).rejects.toThrow();
 
             // assert
-            expect(fetch).toBeCalledWith(
+            expect(fetch).toHaveBeenCalledWith(
                 "http://test",
                 expect.objectContaining({
-                    headers: { 
+                    headers: {
                         Accept: "application/json",
                         "Custom-Header-1": "my-name-is-header-1",
                         "Custom-Header-2": "my-name-is-header-2",
@@ -90,7 +90,7 @@ describe("JsonService", () => {
             await expect(subject.getJson("http://test", { token: "token" })).rejects.toThrow();
 
             // assert
-            expect(fetch).toBeCalledWith(
+            expect(fetch).toHaveBeenCalledWith(
                 "http://test",
                 expect.objectContaining({
                     headers: { Accept: "application/json", Authorization: "Bearer token" },
@@ -104,10 +104,10 @@ describe("JsonService", () => {
             await expect(customStaticHeaderSubject.getJson("http://test", { token: "token" })).rejects.toThrow();
 
             // assert
-            expect(fetch).toBeCalledWith(
+            expect(fetch).toHaveBeenCalledWith(
                 "http://test",
                 expect.objectContaining({
-                    headers: { 
+                    headers: {
                         Accept: "application/json",
                         Authorization: "Bearer token",
                         "Custom-Header-1": "this-is-header-1",
@@ -123,11 +123,11 @@ describe("JsonService", () => {
             await expect(customDynamicHeaderSubject.getJson("http://test", { token: "token" })).rejects.toThrow();
 
             // assert
-            expect(fetch).toBeCalledWith(
+            expect(fetch).toHaveBeenCalledWith(
                 "http://test",
                 expect.objectContaining({
-                    headers: { 
-                        Accept: "application/json", 
+                    headers: {
+                        Accept: "application/json",
                         Authorization: "Bearer token",
                         "Custom-Header-1": "my-name-is-header-1",
                         "Custom-Header-2": "my-name-is-header-2",
@@ -257,7 +257,7 @@ describe("JsonService", () => {
             await subject.getJson("http://test");
 
             // assert
-            expect(jwtHandler).toBeCalledWith(text);
+            expect(jwtHandler).toHaveBeenCalledWith(text);
         });
     });
 
@@ -267,7 +267,7 @@ describe("JsonService", () => {
             await expect(subject.postForm("http://test", { body: new URLSearchParams("a=b") })).rejects.toThrow();
 
             // assert
-            expect(fetch).toBeCalledWith(
+            expect(fetch).toHaveBeenCalledWith(
                 "http://test",
                 expect.objectContaining({
                     headers: {
@@ -285,7 +285,7 @@ describe("JsonService", () => {
             await expect(customStaticHeaderSubject.postForm("http://test", { body: new URLSearchParams("a=b") })).rejects.toThrow();
 
             // assert
-            expect(fetch).toBeCalledWith(
+            expect(fetch).toHaveBeenCalledWith(
                 "http://test",
                 expect.objectContaining({
                     headers: {
@@ -305,7 +305,7 @@ describe("JsonService", () => {
             await expect(customDynamicHeaderSubject.postForm("http://test", { body: new URLSearchParams("a=b") })).rejects.toThrow();
 
             // assert
-            expect(fetch).toBeCalledWith(
+            expect(fetch).toHaveBeenCalledWith(
                 "http://test",
                 expect.objectContaining({
                     headers: {
@@ -325,13 +325,38 @@ describe("JsonService", () => {
             await expect(subject.postForm("http://test", { body: new URLSearchParams("payload=dummy"), basicAuth: "basicAuth" })).rejects.toThrow();
 
             // assert
-            expect(fetch).toBeCalledWith(
+            expect(fetch).toHaveBeenCalledWith(
                 "http://test",
                 expect.objectContaining({
                     headers: {
                         Accept: "application/json",
                         Authorization: "Basic basicAuth",
                         "Content-Type": "application/x-www-form-urlencoded",
+                    },
+                    method: "POST",
+                    body: new URLSearchParams(),
+                }),
+            );
+        });
+
+        it("should fetch with extraHeaders if supplied", async () => {
+            // act
+            const extraHeaders: Record<string, ExtraHeader> = {
+                "extraHeader": "some random header value",
+            };
+            await expect(subject.postForm("http://test", { body: new URLSearchParams("payload=dummy"), extraHeaders })).rejects.toThrow();
+            await expect(subject.postForm("http://test", { body: new URLSearchParams("payload=dummy"), basicAuth: "basicAuth", extraHeaders })).rejects.toThrow();
+
+            // assert
+            expect(fetch).toBeCalledTimes(2);
+            expect(fetch).toHaveBeenLastCalledWith(
+                "http://test",
+                expect.objectContaining({
+                    headers: {
+                        Accept: "application/json",
+                        Authorization: "Basic basicAuth",
+                        "Content-Type": "application/x-www-form-urlencoded",
+                        extraHeader: expect.any(String),
                     },
                     method: "POST",
                     body: new URLSearchParams(),
@@ -347,7 +372,7 @@ describe("JsonService", () => {
             const body = new URLSearchParams();
             body.set("payload", "dummy");
 
-            expect(fetch).toBeCalledWith(
+            expect(fetch).toHaveBeenCalledWith(
                 "http://test",
                 expect.objectContaining({
                     headers: {
@@ -504,6 +529,24 @@ describe("JsonService", () => {
                 .rejects.toThrow("Invalid response Content-Type: text/html");
         });
 
+        it("should reject promise and throw ErrorDPoPNonce error when http response is 400 and response headers include dpop-nonce", async () => {
+            // arrange
+            const json = { foo: 1, bar: "test" };
+            mocked(fetch).mockResolvedValue({
+                status: 400,
+                ok: false,
+                headers: new Headers({
+                    "dpop-nonce": "some-nonce",
+                }),
+                text: () => Promise.resolve(JSON.stringify(json)),
+            } as Response);
+
+            // act
+            await expect(subject.postForm("http://test", { body: new URLSearchParams("payload=dummy") }))
+                // assert
+                .rejects.toThrow(ErrorDPoPNonce);
+        });
+
         it("should reject promise when http response is not 200", async () => {
             // arrange
             const json = {};
@@ -540,6 +583,88 @@ describe("JsonService", () => {
 
             // assert
             expect(result).toEqual(json);
+        });
+    });
+
+    describe("_appendExtraHeaders", () => {
+        it("should add extra static headers", () => {
+            // arrange
+            const headers = {
+                "Accept": "application/json",
+            };
+            subject["_extraHeaders"] = {
+                "foo": "bar",
+            };
+
+            // act
+            subject["_appendExtraHeaders"](headers);
+
+            // assert
+            expect(headers).toMatchObject({
+                "Accept": "application/json",
+                "foo": "bar",
+            });
+        });
+
+        it("should add extra dynamic headers", () => {
+            // arrange
+            const headers = {
+                "Accept": "application/json",
+            };
+            subject["_extraHeaders"] = {
+                "foo": () => {
+                    return "bar";
+                },
+            };
+
+            // act
+            subject["_appendExtraHeaders"](headers);
+
+            // assert
+            expect(headers).toMatchObject({
+                "Accept": "application/json",
+                "foo": "bar",
+            });
+        });
+
+        it("should skip protected special headers", () => {
+            // arrange
+            const headers = {
+                "Accept": "application/json",
+            };
+            subject["_extraHeaders"] = {
+                "foo": "bar",
+                "accept": "application/xml",
+            };
+
+            // act
+            subject["_appendExtraHeaders"](headers);
+
+            // assert
+            expect(headers).toMatchObject({
+                "Accept": "application/json",
+                "foo": "bar",
+            });
+        });
+
+        it("should skip override special headers", () => {
+            // arrange
+            const headers = {
+                "Authorization": "Bearer 1",
+            };
+            subject["_extraHeaders"] = {
+                "foo": "bar",
+                "Authorization": "Bearer 2",
+            };
+
+            // act
+            subject["_appendExtraHeaders"](headers);
+
+            // assert
+            expect(headers).toMatchObject({
+                "Authorization": "Bearer 1",
+                "foo": "bar",
+            });
         });
     });
 });

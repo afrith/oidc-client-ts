@@ -141,6 +141,18 @@ describe("PopupWindow", () => {
         jest.runAllTimers();
     });
 
+    it("should reject when the window is aborted by signal", async () => {
+        const customReason = "Custom reason";
+        const controller = new AbortController();
+        const popupWindow = new PopupWindow({ popupSignal: controller.signal });
+
+        const promise = popupWindow.navigate({ url: "http://sts/authorize?x=y", state: "someid" });
+        controller.abort(customReason);
+
+        await expect(promise).rejects.toThrow(customReason);
+        jest.runAllTimers();
+    });
+
     it("should notify the parent window", async () => {
         PopupWindow.notifyOpener("http://sts/authorize?x=y", false);
         expect((window.opener as WindowProxy).postMessage).toHaveBeenCalledWith({
@@ -152,7 +164,7 @@ describe("PopupWindow", () => {
 
     it("should run setTimeout when closePopupWindowAfterInSeconds is greater than 0", async () => {
         jest.spyOn(global, "setTimeout");
-        
+
         new PopupWindow({ popupWindowFeatures: { closePopupWindowAfterInSeconds: 1 } });
 
         jest.runOnlyPendingTimers();
@@ -162,7 +174,7 @@ describe("PopupWindow", () => {
 
     it("shouldn't run setTimeout when closePopupWindowAfterInSeconds is equal to 0", async () => {
         jest.spyOn(global, "setTimeout");
-        
+
         new PopupWindow({ popupWindowFeatures: { closePopupWindowAfterInSeconds: 0 } });
 
         jest.runOnlyPendingTimers();
@@ -172,7 +184,7 @@ describe("PopupWindow", () => {
 
     it("shouldn't run setTimeout when closePopupWindowAfterInSeconds is less than 0", async () => {
         jest.spyOn(global, "setTimeout");
-        
+
         new PopupWindow({ popupWindowFeatures: { closePopupWindowAfterInSeconds: -120 } });
 
         jest.runOnlyPendingTimers();
@@ -198,7 +210,7 @@ describe("PopupWindow", () => {
 
         jest.runOnlyPendingTimers();
 
-        expect(closeWindowSpy).not.toBeCalled();
+        expect(closeWindowSpy).not.toHaveBeenCalled();
         jest.runAllTimers();
     });
 
